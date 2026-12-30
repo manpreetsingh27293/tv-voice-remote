@@ -82,8 +82,14 @@ class MainActivity : AppCompatActivity() {
                 }
                 delay(4000)
                 try { rec.stop() } catch (_: Exception) {}; rec.release()
-                val kb = audioFile.length() / 1024
-                tvStatus.text = "Captured ${kb} KB"; log("Voice captured (${kb} KB)."); speak("Voice captured")
+                tvStatus.text = "Thinking..."; log("Sending ${audioFile.length() / 1024} KB to Gemini...")
+                val raw = etTvIp.text.toString().trim()
+                val host = raw.substringBefore(":"); val port = raw.substringAfter(":", "5555").toIntOrNull() ?: 5555
+                val key = etApiKey.text.toString().trim()
+                val (statusMsg, spokenReply) = withContext(Dispatchers.IO) {
+                    TvCommandEngine.processAudio(host, port, key, getOrCreateAdbKeyPair(), audioFile)
+                }
+                tvStatus.text = statusMsg; log(statusMsg); speak(spokenReply)
             } catch (e: Exception) { tvStatus.text = "Mic error"; log("Error: ${e.message}") } finally { isListening = false }
         }
     }
