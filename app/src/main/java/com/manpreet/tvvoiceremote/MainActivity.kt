@@ -95,7 +95,7 @@ class MainActivity : AppCompatActivity() {
         scope.launch {
             val res = withContext(Dispatchers.IO) {
                 try {
-                    val kp = AdbKeyPair.read(File(filesDir, "adbkey"), File(filesDir, "adbkey.pub"))
+                    val kp = getOrCreateAdbKeyPair()
                     Dadb.create(host, port, kp).use { d ->
                         "Connected to ${d.shell("getprop ro.product.model").output.trim()} (${d.shell("pm list packages -3").output.lines().size} apps)"
                     }
@@ -103,6 +103,30 @@ class MainActivity : AppCompatActivity() {
             }
             tvStatus.text = res; log(res); speak(if (res.startsWith("Connected")) "TV connected" else "Connection failed")
         }
+    }
+
+    private fun getOrCreateAdbKeyPair(): AdbKeyPair {
+        val privFile = File(filesDir, "adbkey")
+        val pubFile = File(filesDir, "adbkey.pub")
+        if (!privFile.exists() || !pubFile.exists()) {
+            val kpg = java.security.KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }
+            val kp = kpg.generateKeyPair()
+            val privB64 = android.util.Base64.encodeToString(kp.private.encoded, android.util.Base64.DEFAULT)
+            privFile.writeText("-----BEGIN PRIVATE KEY-----\n$privB64-----END PRIVATE KEY-----\n")
+            val pub = kp.public as java.security.interfaces.RSAPublicKey
+            val mod = pub.modulus
+            val r32 = java.math.BigInteger.ONE.shiftLeft(32)
+            val n0inv = r32.subtract(mod.modInverse(r32)).toInt()
+            val rr = java.math.BigInteger.ONE.shiftLeft(4096).mod(mod)
+            val buf = java.nio.ByteBuffer.allocate(524).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            buf.putInt(64); buf.putInt(n0inv)
+            for (i in 0 until 64) buf.putInt(mod.shiftRight(i * 32).toInt())
+            for (i in 0 until 64) buf.putInt(rr.shiftRight(i * 32).toInt())
+            buf.putInt(pub.publicExponent.toInt())
+            val pubB64 = android.util.Base64.encodeToString(buf.array(), android.util.Base64.NO_WRAP)
+            pubFile.writeText("$pubB64 tvvoiceremote@android\n")
+        }
+        return AdbKeyPair.read(privFile, pubFile)
     }
 
     private fun speak(t: String) { tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "tv_tts") }
