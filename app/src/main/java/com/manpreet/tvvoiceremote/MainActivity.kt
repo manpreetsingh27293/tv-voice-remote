@@ -46,7 +46,7 @@ class MainActivity : AppCompatActivity() {
         etApiKey.setText(prefs.getString("api_key", ""))
         swAutoListen.isChecked = prefs.getBoolean("auto_listen", false)
         swScreenOffWake.isChecked = prefs.getBoolean("screen_off_wake", false)
-        if (swScreenOffWake.isChecked) startForegroundService(android.content.Intent(this, ScreenOffWakeService::class.java))
+        if (swScreenOffWake.isChecked && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startForegroundService(android.content.Intent(this, ScreenOffWakeService::class.java))
 
         tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale.US }
         findViewById<Button>(R.id.btnSave).setOnClickListener {
@@ -54,7 +54,7 @@ class MainActivity : AppCompatActivity() {
                 .putString("api_key", etApiKey.text.toString().trim())
                 .putBoolean("auto_listen", swAutoListen.isChecked).putBoolean("screen_off_wake", swScreenOffWake.isChecked).apply()
             val svc = android.content.Intent(this, ScreenOffWakeService::class.java)
-            if (swScreenOffWake.isChecked) startForegroundService(svc) else stopService(svc)
+            if (swScreenOffWake.isChecked) { if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startForegroundService(svc) else { micPerm.launch(Manifest.permission.RECORD_AUDIO); log("Allow mic, then tap Save again.") } } else stopService(svc)
             log("Settings saved."); speak("Settings saved")
         }
         findViewById<Button>(R.id.btnTestAdb).setOnClickListener { testTvConnection() }
