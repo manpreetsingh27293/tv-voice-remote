@@ -25,6 +25,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etTvIp: EditText
     private lateinit var etApiKey: EditText
     private lateinit var swAutoListen: SwitchMaterial
+    private lateinit var swScreenOffWake: SwitchMaterial
 
     private val micPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) startVoiceCapture() else log("Mic permission denied.")
@@ -38,17 +39,22 @@ class MainActivity : AppCompatActivity() {
         etTvIp = findViewById(R.id.etTvIp)
         etApiKey = findViewById(R.id.etApiKey)
         swAutoListen = findViewById(R.id.swAutoListen)
+        swScreenOffWake = findViewById(R.id.swScreenOffWake)
 
         val prefs = getSharedPreferences("tv_prefs", MODE_PRIVATE)
         etTvIp.setText(prefs.getString("tv_ip", "192.168.29.253:5555"))
         etApiKey.setText(prefs.getString("api_key", ""))
         swAutoListen.isChecked = prefs.getBoolean("auto_listen", false)
+        swScreenOffWake.isChecked = prefs.getBoolean("screen_off_wake", false)
+        if (swScreenOffWake.isChecked) startForegroundService(android.content.Intent(this, ScreenOffWakeService::class.java))
 
         tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale.US }
         findViewById<Button>(R.id.btnSave).setOnClickListener {
             prefs.edit().putString("tv_ip", etTvIp.text.toString().trim())
                 .putString("api_key", etApiKey.text.toString().trim())
-                .putBoolean("auto_listen", swAutoListen.isChecked).apply()
+                .putBoolean("auto_listen", swAutoListen.isChecked).putBoolean("screen_off_wake", swScreenOffWake.isChecked).apply()
+            val svc = android.content.Intent(this, ScreenOffWakeService::class.java)
+            if (swScreenOffWake.isChecked) startForegroundService(svc) else stopService(svc)
             log("Settings saved."); speak("Settings saved")
         }
         findViewById<Button>(R.id.btnTestAdb).setOnClickListener { testTvConnection() }
